@@ -9,21 +9,24 @@ import (
 	"time"
 )
 
-// Вспомогательная функция для JSON-ответов
-func writeJson(w http.ResponseWriter, data any) {
+// Исправленная функция: теперь принимает статус-код (200, 400, 500)
+func writeJson(w http.ResponseWriter, data any, status int) {
 	w.Header().Set("Content-Type", "application/json; charset=UTF-8")
+	w.WriteHeader(status) // Устанавливаем код ДО записи данных
 	json.NewEncoder(w).Encode(data)
 }
 
 func AddTaskHandler(w http.ResponseWriter, r *http.Request) {
 	var task db.Task
 	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
-		writeJson(w, map[string]string{"error": "Ошибка десериализации JSON"})
+		// 400: Ошибка в присланных данных
+		writeJson(w, map[string]string{"error": "Ошибка десериализации JSON"}, http.StatusBadRequest)
 		return
 	}
 
 	if task.Title == "" {
-		writeJson(w, map[string]string{"error": "Не указан заголовок задачи"})
+		// 400: Клиент не указал заголовок
+		writeJson(w, map[string]string{"error": "Не указан заголовок задачи"}, http.StatusBadRequest)
 		return
 	}
 
@@ -34,7 +37,8 @@ func AddTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	t, err := time.Parse(nextdate.DateFormat, task.Date)
 	if err != nil {
-		writeJson(w, map[string]string{"error": "Неверный формат даты"})
+		// 400: Неверный формат даты от клиента
+		writeJson(w, map[string]string{"error": "Неверный формат даты"}, http.StatusBadRequest)
 		return
 	}
 
@@ -44,7 +48,8 @@ func AddTaskHandler(w http.ResponseWriter, r *http.Request) {
 		} else {
 			next, err := nextdate.NextDate(now, task.Date, task.Repeat)
 			if err != nil {
-				writeJson(w, map[string]string{"error": err.Error()})
+				// 400: Ошибка в правиле повторения
+				writeJson(w, map[string]string{"error": err.Error()}, http.StatusBadRequest)
 				return
 			}
 			task.Date = next
@@ -53,9 +58,11 @@ func AddTaskHandler(w http.ResponseWriter, r *http.Request) {
 
 	id, err := db.AddTask(task)
 	if err != nil {
-		writeJson(w, map[string]string{"error": "Ошибка базы данных"})
+		// 500: Ошибка на стороне сервера (база данных)
+		writeJson(w, map[string]string{"error": "Ошибка базы данных"}, http.StatusInternalServerError)
 		return
 	}
 
-	writeJson(w, map[string]string{"id": strconv.FormatInt(id, 10)})
+	// 200: Всё успешно создано
+	writeJson(w, map[string]string{"id": strconv.FormatInt(id, 10)}, http.StatusOK)
 }

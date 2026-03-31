@@ -20,7 +20,7 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 	// Парсим дату начала задачи
 	start, err := time.Parse(DateFormat, dstart)
 	if err != nil {
-		return "", fmt.Errorf("invalid start date: %v", err)
+		return "", fmt.Errorf("invalid start date: %w", err)
 	}
 
 	// Разбиваем правило "d 5" на ["d", "5"]

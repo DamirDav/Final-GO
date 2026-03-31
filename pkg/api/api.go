@@ -16,18 +16,21 @@ func TaskHandler(w http.ResponseWriter, r *http.Request) {
 		getTaskHandler(w, r)
 	case http.MethodPut:
 		UpdateTaskHandler(w, r)
-	case http.MethodDelete: // НОВЫЙ БЛОК: Удаление задачи
+	case http.MethodDelete:
 		id := r.FormValue("id")
 		if id == "" {
-			writeJson(w, map[string]string{"error": "Не указан идентификатор"})
+			// 400: Нет ID
+			writeJson(w, map[string]string{"error": "Не указан идентификатор"}, http.StatusBadRequest)
 			return
 		}
 		err := db.DeleteTask(id)
 		if err != nil {
-			writeJson(w, map[string]string{"error": err.Error()})
+			// 500: Ошибка БД
+			writeJson(w, map[string]string{"error": err.Error()}, http.StatusInternalServerError)
 			return
 		}
-		writeJson(w, map[string]interface{}{})
+		// 200: Успешное удаление
+		writeJson(w, map[string]interface{}{}, http.StatusOK)
 	default:
 		http.Error(w, "Метод не поддерживается", http.StatusMethodNotAllowed)
 	}
@@ -37,15 +40,17 @@ func TaskHandler(w http.ResponseWriter, r *http.Request) {
 func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
 	if id == "" {
-		writeJson(w, map[string]string{"error": "Не указан идентификатор"})
+		writeJson(w, map[string]string{"error": "Не указан идентификатор"}, http.StatusBadRequest)
 		return
 	}
 	task, err := db.TaskByID(id)
 	if err != nil {
-		writeJson(w, map[string]string{"error": "Задача не найдена"})
+		// 400/404: Задача не найдена
+		writeJson(w, map[string]string{"error": "Задача не найдена"}, http.StatusBadRequest)
 		return
 	}
-	writeJson(w, task)
+	// 200: Задача успешно отдана
+	writeJson(w, task, http.StatusOK)
 }
 
 // NextDateHandler — обработчик для расчета даты

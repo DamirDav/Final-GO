@@ -10,14 +10,16 @@ import (
 func TaskDoneHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
 	if id == "" {
-		writeJson(w, map[string]string{"error": "Не указан идентификатор"})
+		// 400: Клиент не прислал ID
+		writeJson(w, map[string]string{"error": "Не указан идентификатор"}, http.StatusBadRequest)
 		return
 	}
 
 	// 1. Получаем задачу, чтобы проверить правило repeat
 	task, err := db.TaskByID(id)
 	if err != nil {
-		writeJson(w, map[string]string{"error": "Задача не найдена"})
+		// 404/400: Задача не найдена (клиент прислал неверный ID)
+		writeJson(w, map[string]string{"error": "Задача не найдена"}, http.StatusBadRequest)
 		return
 	}
 
@@ -25,7 +27,8 @@ func TaskDoneHandler(w http.ResponseWriter, r *http.Request) {
 	if task.Repeat == "" {
 		err = db.DeleteTask(id)
 		if err != nil {
-			writeJson(w, map[string]string{"error": err.Error()})
+			// 500: Ошибка БД при удалении
+			writeJson(w, map[string]string{"error": err.Error()}, http.StatusInternalServerError)
 			return
 		}
 	} else {
@@ -33,16 +36,19 @@ func TaskDoneHandler(w http.ResponseWriter, r *http.Request) {
 		now := time.Now()
 		next, err := nextdate.NextDate(now, task.Date, task.Repeat)
 		if err != nil {
-			writeJson(w, map[string]string{"error": "Ошибка расчета даты: " + err.Error()})
+			// 400: Ошибка в логике расчета даты (неверное правило)
+			writeJson(w, map[string]string{"error": "Ошибка расчета даты: " + err.Error()}, http.StatusBadRequest)
 			return
 		}
 		// Обновляем дату в базе
 		err = db.UpdateTaskDate(id, next)
 		if err != nil {
-			writeJson(w, map[string]string{"error": err.Error()})
+			// 500: Ошибка БД при обновлении
+			writeJson(w, map[string]string{"error": err.Error()}, http.StatusInternalServerError)
 			return
 		}
 	}
 
-	writeJson(w, map[string]interface{}{})
+	// 200: Всё успешно
+	writeJson(w, map[string]interface{}{}, http.StatusOK)
 }
